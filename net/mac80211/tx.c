@@ -779,15 +779,16 @@ ieee80211_tx_h_rate_ctrl(struct ieee80211_tx_data *tx)
 	 * really for the peer to start with and already ignore rates.
 	 */
 	if (!(info->control.flags & IEEE80211_TX_CTRL_DONT_USE_RATE_MASK) &&
-	    WARN(test_bit(SCAN_SW_SCANNING, &tx->local->scanning) && assoc &&
-		 !rate_usable_index_exists(sband, &tx->sta->sta),
-		 "%s: Dropped data frame as no usable bitrate found while "
-		 "scanning and associated. Target station: "
-		 "%pM on %d GHz band\n",
-		 tx->sdata->name,
-		 encap ? ((struct ethhdr *)hdr)->h_dest : hdr->addr1,
-		 info->band ? 5 : 2))
+	    test_bit(SCAN_SW_SCANNING, &tx->local->scanning) && assoc &&
+		 !rate_usable_index_exists(sband, &tx->sta->sta)) {
+		net_info_ratelimited("%s: Dropped data frame as no usable bitrate found while "
+				     "scanning and associated. Target station: "
+				     "%pM on %d GHz band\n",
+				     tx->sdata->name,
+				     encap ? ((struct ethhdr *)hdr)->h_dest : hdr->addr1,
+				     info->band ? 5 : 2);
 		return TX_DROP;
+	}
 
 	/*
 	 * If we're associated with the sta at this point we know we can at
