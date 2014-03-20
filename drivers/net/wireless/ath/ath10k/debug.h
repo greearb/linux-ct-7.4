@@ -285,4 +285,5 @@ do {								\
 	    trace_ath10k_log_dbg_enabled())			\
 		__ath10k_dbg(ar, dbg_mask, fmt, ##__VA_ARGS__); \
 } while (0)
+
 #endif /* _DEBUG_H_ */
