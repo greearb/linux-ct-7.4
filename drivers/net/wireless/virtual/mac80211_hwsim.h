@@ -168,6 +168,7 @@ enum hwsim_commands {
  *	each radio instead of for the wiphy.
  * @HWSIM_ATTR_SUPPORT_NAN_DEVICE: support NAN Device virtual interface (flag)
  * @HWSIM_ATTR_SUPPORT_BACKGROUND_RADAR: background radar/CAC support (flag)
+ * @HWSIM_ATTR_RX_INFO: hwsim_rx_info
  * @HWSIM_ATTR_NO_MONITOR: skip monitor report for this TX status, e.g. in case
  *	the frame was never reported to any receiver (flag)
  * @__HWSIM_ATTR_MAX: enum limit
@@ -205,6 +206,7 @@ enum hwsim_attrs {
 	HWSIM_ATTR_MULTI_RADIO,
 	HWSIM_ATTR_SUPPORT_NAN_DEVICE,
 	HWSIM_ATTR_SUPPORT_BACKGROUND_RADAR,
+	HWSIM_ATTR_RX_INFO,
 	HWSIM_ATTR_NO_MONITOR,
 	__HWSIM_ATTR_MAX,
 };
@@ -353,5 +355,21 @@ enum hwsim_rate_info_attributes {
 	NUM_HWSIM_RATE_INFO_ATTRS,
 	HWSIM_RATE_INFO_ATTR_MAX = NUM_HWSIM_RATE_INFO_ATTRS - 1
 };
+
+/**
+ * This relates to the ieee80211_rx_status struct in mac80211.h
+ * @rx_flags: %RX_FLAG_* (see  mac80211_rx_flags)
+ * @vht_flags: %RX_VHT_FLAG_*
+ * @vht_nss: number of streams (VHT only)
+ * @ampdu_reference: A-MPDU reference number, must be a different value for
+ *	each A-MPDU but the same for each subframe within one A-MPDU
+ */
+struct hwsim_rx_info {
+	u32 rx_flags;
+	u8 vht_flags;
+	u8 vht_nss;
+	u16 unused_pad; /* pad to 32-bits, and space for growth */
+	u32 ampdu_reference;
+} __packed;
 
 #endif /* __MAC80211_HWSIM_H */
