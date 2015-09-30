@@ -5483,6 +5483,24 @@ static void __ieee80211_rx_handle_packet(struct ieee80211_hw *hw,
 
 		rx_data_pending = false;
 
+		/* Check for Station VIFS by hashing on the destination MAC
+		 * (ie, local sdata MAC).  This changes 'promisc' behaviour,
+		 * but not sure that is a bad thing.
+		 */
+		if ((!is_multicast_ether_addr(hdr->addr1)) &&
+		    (local->monitors == 0)) {
+			sta = sta_info_get_by_vif(local, hdr->addr1,
+						  hdr->addr2);
+			if (sta) {
+				rx.sdata = sta->sdata;
+				if (!ieee80211_rx_data_set_sta(&rx, sta, sta->deflink.link_id))
+					goto out;
+
+				rx_data_pending = true;
+				goto rx_and_done;
+			}
+		}
+
 		/* Search for stations on non-MLD interfaces */
 		for_each_sta_info(local, hdr->addr2, sta, tmp) {
 			struct ieee80211_link_data *link;
@@ -5531,6 +5549,7 @@ static void __ieee80211_rx_handle_packet(struct ieee80211_hw *hw,
 			rx_data_pending = true;
 		}
 
+rx_and_done:
 		if (rx_data_pending) {
 			if (ieee80211_prepare_and_rx_handle(&rx, skb, true))
 				return;
