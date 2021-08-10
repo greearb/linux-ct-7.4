@@ -3410,6 +3410,7 @@ struct cfg80211_ml_reconf_req {
  * @ASSOC_REQ_CIP: Enable Control Integrity Protocol
  * @ASSOC_REQ_PROTECTED_TWT: Enable protected TWT
  * @ASSOC_REQ_DISABLE_TWT:  Disable TWT
+ * @ASSOC_REQ_DISABLE_160:  Disable 160Mhz
  */
 enum cfg80211_assoc_req_flags {
 	ASSOC_REQ_DISABLE_HT			= BIT(0),
@@ -3424,6 +3425,7 @@ enum cfg80211_assoc_req_flags {
 	ASSOC_REQ_CIP				= BIT(9),
 	ASSOC_REQ_PROTECTED_TWT			= BIT(10),
 	ASSOC_REQ_DISABLE_TWT                   = BIT(11),
+	ASSOC_REQ_DISABLE_160			= BIT(12),
 };
 
 /**
