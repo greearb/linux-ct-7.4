@@ -2617,7 +2617,7 @@ static void mt7996_sta_statistics(struct ieee80211_hw *hw,
 		tx_retries += iter->wcid.stats.tx_retries;
 		tx_bytes += iter->wcid.stats.tx_bytes;
 		rx_bytes += iter->wcid.stats.rx_bytes;
-		tx_packets += iter->wcid.stats.tx_packets;
+		tx_packets += iter->wcid.stats.tx_mpdu_ok;
 		rx_packets += iter->wcid.stats.rx_packets;
 	}
 
