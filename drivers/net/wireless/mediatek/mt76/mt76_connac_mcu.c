@@ -3371,7 +3371,7 @@ int mt76_connac2_load_patch(struct mt76_dev *dev, const char *fw_name)
 		mt76_connac_mcu_patch_sem_ctrl(dev, false);
 		fallthrough;
 	default:
-		dev_err(dev->dev, "Failed to get patch semaphore\n");
+		dev_err(dev->dev, "Failed to get patch semaphore: %d\n", sem);
 		return -EAGAIN;
 	}
 
