@@ -1092,6 +1092,16 @@ struct mt76_dev {
 	u32 stale_skb_status_timeout;
 
 	spinlock_t scan_lock;
+
+	struct {
+		u32 hw_sw_ver;
+		char build_date[16];
+		char wm_fw_ver[12];
+		char wm_build_date[16];
+		char wa_fw_ver[12];
+		char wa_build_date[16];
+	} fw;
+
 	struct {
 		struct ieee80211_scan_request *req;
 		struct ieee80211_vif *vif;
