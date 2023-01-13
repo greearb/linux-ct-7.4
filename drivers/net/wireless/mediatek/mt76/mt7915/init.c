@@ -1340,6 +1340,8 @@ int mt7915_register_device(struct mt7915_dev *dev)
 
 	mt7915_set_hw_init_done(dev, true);
 
+	ieee80211_queue_work(mt76_hw(dev), &dev->init_work);
+
 	ret = mt7915_init_debugfs(&dev->phy);
 	if (ret)
 		goto unreg_ext_phy;
