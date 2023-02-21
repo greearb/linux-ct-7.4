@@ -308,6 +308,7 @@ struct mt792x_dev {
 
 	struct work_struct reset_work;
 	struct wiphy_work reset_vif_work;
+	bool hw_registered:1;
 	bool hw_full_reset:1;
 	bool hw_init_done:1;
 	bool fw_assert:1;

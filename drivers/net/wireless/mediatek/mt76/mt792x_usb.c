@@ -518,7 +518,8 @@ void mt792xu_disconnect(struct usb_interface *usb_intf)
 		return;
 	}
 
-	mt76_unregister_device(&dev->mt76);
+	if (dev->hw_registered)
+		mt76_unregister_device(&dev->mt76);
 
 	set_bit(MT76_MCU_RESET, &dev->mphy.state);
 	wake_up(&dev->mt76.mcu.wait);
