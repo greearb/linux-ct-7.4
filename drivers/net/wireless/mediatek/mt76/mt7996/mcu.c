@@ -303,6 +303,10 @@ mt7996_mcu_parse_response(struct mt76_dev *mdev, int cmd,
 					     cmd, seq, mcu_cmd, status);
 			ret = -EREMOTEIO;
 		}
+
+		if (ret)
+			mtk_dbg(mdev, CFG, "mcu-parse-response, firmware returned failure code: 0x%x.\n",
+				ret);
 	} else {
 		skb_pull(skb, sizeof(struct mt7996_mcu_rxd));
 	}
