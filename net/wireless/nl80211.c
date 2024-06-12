@@ -7774,24 +7774,30 @@ static int nl80211_parse_ap_update(struct cfg80211_registered_device *rdev,
 	if (attr) {
 		err = nl80211_parse_fils_discovery(rdev, attr,
 						   &params->fils_discovery);
-		if (err)
+		if (err) {
+			pr_info("parse-ap-update, parse-fils-discovery failed: %d\n", err);
 			return err;
+		}
 	}
 
 	attr = attrs[NL80211_ATTR_UNSOL_BCAST_PROBE_RESP];
 	if (attr) {
 		err = nl80211_parse_unsol_bcast_probe_resp(rdev, attr,
 							   &params->unsol_bcast_probe_resp);
-		if (err)
+		if (err) {
+			pr_info("parse-ap-update, parse_unsol_bcast_probe failed: %d\n", err);
 			return err;
+		}
 	}
 
 	attr = attrs[NL80211_ATTR_S1G_SHORT_BEACON];
 	if (attr) {
 		err = nl80211_parse_s1g_short_beacon(rdev, attr,
 						     &params->s1g_short_beacon);
-		if (err)
+		if (err) {
+			pr_info("parse-ap-update, parse_s1g_short_beacon failed: %d\n", err);
 			return err;
+		}
 	}
 
 	return 0;
@@ -7814,8 +7820,10 @@ static int nl80211_change_beacon(struct cfg80211_registered_device *rdev,
 					     params->beacon.tail_len, 0);
 	if (!cfg80211_reg_check_beaconing(&rdev->wiphy,
 					  &wdev->links[link_id].ap.chandef,
-					  &beacon_check))
+					  &beacon_check)) {
+		pr_info("change-beacon, reg-check-beaconing failed; %d\n", err);
 		return -EINVAL;
+	}
 
 	err = rdev_change_beacon(rdev, dev, params);
 	if (!err)
