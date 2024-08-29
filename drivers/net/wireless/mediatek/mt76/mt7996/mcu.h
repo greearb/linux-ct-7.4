@@ -1262,6 +1262,7 @@ enum{
 
 enum {
 	UNI_CMD_PP_EN_CTRL,
+	UNI_CMD_PP_CHANGE_CAP_CTRL = 4,
 };
 
 enum {
