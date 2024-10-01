@@ -6064,7 +6064,9 @@ int mt7996_mcu_set_txpower_sku(struct mt7996_phy *phy)
 		tx_power = min(tx_power, phy->txpower);
 	else if (phy->txpower != INT_MIN || phy->txpower > 127)
 		tx_power = 127;
-	tx_power += phy->tx_front_end_loss;
+
+	if (phy->adjust_txp_by_loss)
+		tx_power += phy->tx_front_end_loss;
 	tx_power = mt76_get_power_bound(mphy, tx_power);
 
 	if (phy->sku_limit_en) {
