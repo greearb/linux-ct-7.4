@@ -438,6 +438,7 @@ struct mt7996_phy {
 	bool enhanced_sr_enable:1;
 	bool sku_limit_en;
 	bool sku_path_en;
+	bool adjust_txp_by_loss; /* adjust txpower higher based on path-loss reported by radio */
 };
 
 struct mt7996_dev {
