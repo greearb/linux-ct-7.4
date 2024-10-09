@@ -786,6 +786,9 @@ static void print_lock(struct held_lock *hlock)
 static void lockdep_print_held_locks(struct task_struct *p)
 {
 	int i, depth = READ_ONCE(p->lockdep_depth);
+	const char* rnc = (p != current && task_is_running(p)
+			? " Not reliable: Running-Not-Current: ";
+			: "";
 
 	/*
 	 * Note that it's always somewhat unreliable to print held locks
@@ -815,7 +818,7 @@ static void lockdep_print_held_locks(struct task_struct *p)
 		depth > 0 ? ":" : "");
 
 	for (i = 0; i < depth; i++) {
-		printk(" #%d: ", i);
+		printk(" %s#%d: ", rnc, i);
 		print_lock(p->held_locks + i);
 	}
 }
