@@ -6058,6 +6058,7 @@ int mt7996_mcu_set_txpower_sku(struct mt7996_phy *phy)
 	struct mt76_power_path_limits la_path = {};
 	struct sk_buff *skb;
 	int i, ret, tx_power;
+	s8 single_nss_txpower;
 
 	tx_power = mphy->chandef.chan->max_power;
 	if (phy->txpower != INT_MIN)
@@ -6067,7 +6068,7 @@ int mt7996_mcu_set_txpower_sku(struct mt7996_phy *phy)
 
 	if (phy->adjust_txp_by_loss)
 		tx_power += phy->tx_front_end_loss;
-	tx_power = mt76_get_power_bound(mphy, tx_power);
+	tx_power = mt7996_get_power_bound(mphy, tx_power, &single_nss_txpower);
 
 	if (phy->sku_limit_en) {
 		tx_power = mt76_get_rate_power_limits(mphy, mphy->chandef.chan,
@@ -6131,6 +6132,10 @@ int mt7996_mcu_set_txpower_sku(struct mt7996_phy *phy)
 		if (!phy->default_txpower)
 			return 0; /* try again in a bit */
 	}
+
+	// CCK and OFDM should use single NSS power
+	memset(&la.cck, single_nss_txpower, sizeof(la.cck));
+	memset(&la.ofdm, single_nss_txpower, sizeof(la.ofdm));
 
 	skb = mt76_mcu_msg_alloc(&dev->mt76, NULL,
 				 sizeof(req) + MT7996_SKU_PATH_NUM);
