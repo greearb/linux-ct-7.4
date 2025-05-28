@@ -3051,6 +3051,7 @@ mt7996_mac_full_reset(struct mt7996_dev *dev)
 	cancel_work_sync(&dev->wed_rro.work);
 	mt7996_for_each_phy(dev, phy)
 		cancel_delayed_work_sync(&phy->mt76->mac_work);
+	cancel_delayed_work_sync(&dev->scs_work);
 
 	mt76_abort_scan(&dev->mt76);
 
@@ -3112,6 +3113,8 @@ mt7996_mac_full_reset(struct mt7996_dev *dev)
 
 	mt7996_global_wcid_init(dev);
 	dev->recovery.hw_full_reset = false;
+
+	ieee80211_queue_delayed_work(mt76_hw(dev), &dev->scs_work, HZ);
 
 	mutex_unlock(&dev->mt76.mutex);
 
