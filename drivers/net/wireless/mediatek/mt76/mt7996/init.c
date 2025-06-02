@@ -1855,16 +1855,20 @@ int mt7996_register_device(struct mt7996_dev *dev)
 	if (ret)
 		goto stop_hw;
 
-	mt7996_for_each_phy(dev, phy)
+	ret = mt7996_init_dev_debugfs(&dev->phy);
+	if (ret)
+		goto unregister;
+
+	mt7996_for_each_phy(dev, phy) {
 		mt7996_thermal_init(phy);
+		ret = mt7996_init_band_debugfs(phy);
+		if (ret)
+			goto unregister;
+	}
 
 	ieee80211_queue_work(mt76_hw(dev), &dev->init_work);
 
 	mt7996_set_hw_init_done(dev, true);
-
-	ret = mt7996_init_debugfs(dev);
-	if (ret)
-		goto unregister;
 
 	ret = mt7996_coredump_register(dev);
 	if (ret)
