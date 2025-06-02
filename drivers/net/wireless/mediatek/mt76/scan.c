@@ -99,6 +99,7 @@ mt76_scan_send_probe(struct mt76_phy *phy, struct cfg80211_ssid *ssid)
 	enum nl80211_band band = phy->scan.chan->band;
 	struct ieee80211_tx_info *info;
 	struct sk_buff *skb;
+	struct ieee80211_hdr *hdr;
 	u8 link_id;
 
 	skb = ieee80211_probereq_get(phy->hw, vif->addr, ssid->ssid,
@@ -107,9 +108,8 @@ mt76_scan_send_probe(struct mt76_phy *phy, struct cfg80211_ssid *ssid)
 	if (!skb)
 		return;
 
+	hdr = (struct ieee80211_hdr *)skb->data;
 	if (is_unicast_ether_addr(req->bssid)) {
-		struct ieee80211_hdr *hdr = (struct ieee80211_hdr *)skb->data;
-
 		ether_addr_copy(hdr->addr1, req->bssid);
 		ether_addr_copy(hdr->addr3, req->bssid);
 	}
@@ -135,6 +135,9 @@ mt76_scan_send_probe(struct mt76_phy *phy, struct cfg80211_ssid *ssid)
 	link_id = mvif->wcid ? mvif->wcid->link_id : IEEE80211_LINK_UNSPECIFIED;
 	info->control.flags &= ~IEEE80211_TX_CTRL_MLO_LINK;
 	info->control.flags |= u32_encode_bits(link_id, IEEE80211_TX_CTRL_MLO_LINK);
+
+	mt76_dbg(dev, MT76_DBG_CHAN, "%s: scan probe req, vif->addr: %pM  addr1: %pM addr2: %pM  addr3: %pM\n",
+		 __func__, vif->addr, hdr->addr1, hdr->addr2, hdr->addr3);
 
 	mt76_tx(phy, NULL, mvif->wcid, skb);
 
@@ -244,6 +247,9 @@ out:
 						  (req->duration >> 5)));
 
 	ieee80211_queue_delayed_work(phy->hw, &phy->scan_work, duration);
+
+	mt76_dbg(dev, MT76_DBG_SCAN, "%s: move to active scan on channel %d\n",
+		 __func__, phy->chandef.center_freq1);
 }
 
 int mt76_hw_scan(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
@@ -262,6 +268,9 @@ int mt76_hw_scan(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
 
 		phy_mask |= BIT(phy->band_idx);
 	}
+
+	mt76_dbg(dev, MT76_DBG_CHAN, "%s: trigger scan on mt76 band %u\n",
+		 __func__, phy->band_idx);
 
 	mutex_lock(&dev->mutex);
 
@@ -295,6 +304,9 @@ int mt76_hw_scan(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
 	dev->scan.vif = vif;
 	dev->scan.phy_mask = phy_mask;
 	dev->scan.aborted = false;
+
+	mt76_dbg(dev, MT76_DBG_CHAN, "%s: queing scan, mlink idx: %d  link_idx: %d  omac_idx: %d  wmm_idx: %d offchannel: %d\n",
+		 __func__, mlink->idx, mlink->link_idx, mlink->omac_idx, mlink->band_idx, mlink->wmm_idx);
 
 	for_each_set_bit(i, &phy_mask, ARRAY_SIZE(dev->phys)) {
 		phy = dev->phys[i];
