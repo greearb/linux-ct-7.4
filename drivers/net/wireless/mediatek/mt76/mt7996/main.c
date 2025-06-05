@@ -453,6 +453,10 @@ int mt7996_vif_link_add(struct mt76_phy *mphy, struct ieee80211_vif *vif,
 	int mld_idx, idx, ret;
 	bool moved = false;
 
+	mt76_dbg(&dev->mt76, MT76_DBG_BSS,
+		 "%s:  vif_link_add called, link_id: %d.\n",
+		 __func__, it.link_id);
+
 	if ((mvif->mt76.valid_links & BIT(link_conf->link_id)) &&
 	    !mlink->offchannel) {
 		struct mt7996_phy *old_phy;
@@ -603,6 +607,11 @@ void mt7996_vif_link_remove(struct mt76_phy *mphy, struct ieee80211_vif *vif,
 	struct mt7996_sta_link *msta_link = &link->msta_link;
 	unsigned int link_id = msta_link->wcid.link_id;
 	struct mt7996_phy *phy = mphy->priv;
+
+	mt76_dbg(mphy->dev, MT76_DBG_BSS,
+		 "%s: band=%u, bss_idx=%u, link_id=%u, wcid=%u hw: %px\n",
+		 __func__, phy->mt76->band_idx, mlink->idx, link_id,
+		 msta_link->wcid.idx, mphy->hw);
 
 	/* Hw requires to destroy active links tearing down the interface, so
 	 * postpone it removing the interface.
@@ -1568,6 +1577,8 @@ mt7996_mac_sta_add_links(struct mt7996_dev *dev, struct ieee80211_vif *vif,
 	unsigned int link_id;
 	int err = 0;
 
+	mt76_dbg(&dev->mt76, MT76_DBG_STA,
+		 "%s: new_links=0x%lx\n", __func__, new_links);
 	for_each_set_bit(link_id, &new_links, IEEE80211_MLD_MAX_NUM_LINKS) {
 		struct ieee80211_link_sta *link_sta;
 		struct mt7996_sta_link *msta_link;
@@ -1586,24 +1597,36 @@ mt7996_mac_sta_add_links(struct mt7996_dev *dev, struct ieee80211_vif *vif,
 		}
 
 		if (!link_conf_dereference_protected(vif, link_id)) {
+			mt76_dbg(&dev->mt76, MT76_DBG_STA,
+				 "%s: WARNING: STA %pM link_id: %d could not find link_conf\n",
+				 __func__, sta->addr, link_id);
 			err = -EINVAL;
 			goto error_unlink;
 		}
 
 		link = mt7996_vif_link(dev, vif, link_id);
 		if (!link) {
+			mt76_dbg(&dev->mt76, MT76_DBG_STA,
+				 "%s: WARNING: STA %pM link_id: %d could not find link\n",
+				 __func__, sta->addr, link_id);
 			err = -EINVAL;
 			goto error_unlink;
 		}
 
 		link_sta = link_sta_dereference_protected(sta, link_id);
 		if (!link_sta) {
+			mt76_dbg(&dev->mt76, MT76_DBG_STA,
+				 "%s: WARNING: STA %pM link_id: %d could not find link_sta\n",
+				 __func__, sta->addr, link_id);
 			err = -EINVAL;
 			goto error_unlink;
 		}
 
 		mphy = mt76_vif_link_phy(&link->mt76);
 		if (!mphy) {
+			mt76_dbg(&dev->mt76, MT76_DBG_STA,
+				 "%s: WARNING: STA %pM link_id: %d could not find phy\n",
+				 __func__, sta->addr, link_id);
 			err = -EINVAL;
 			goto error_unlink;
 		}
