@@ -1468,6 +1468,12 @@ mt7996_mcu_bss_basic_tlv(struct mt7996_dev *dev,
 	}
 
 	memcpy(bss->bssid, link_conf->bssid, ETH_ALEN);
+
+	mt76_dbg(phy->dev, MT76_DBG_BSS,
+		 "%s: band=%d, omac=%d, wmm_idx=%d, bssid=%pM, link=%d, en=%d sta_wlan_idx: %d\n",
+		 __func__, bss->band_idx, bss->omac_idx,
+		 bss->wmm_idx, bss->bssid, link_conf->link_id, enable, sta_wlan_idx);
+
 	bss->bcn_interval = cpu_to_le16(link_conf->beacon_int);
 	bss->dtim_period = link_conf->dtim_period;
 	bss->phymode = mt76_connac_get_phy_mode(phy, vif,
@@ -3030,6 +3036,11 @@ mt7996_mcu_sta_mld_setup_tlv(struct mt7996_dev *dev, struct sk_buff *skb,
 		mld_setup->extra_info = EXTRA_INFO_MLD_SKIP;
 
 	mld_setup_link = (struct mld_setup_link *)mld_setup->link_info;
+	mt76_dbg(&dev->mt76, MT76_DBG_STA,
+		 "%s: STA %pM pri_link=%u, pri_wcid=%u, sec_wcid=%u valid_links: 0x%hx\n",
+		 __func__, sta->addr, msta->deflink_id,
+		 le16_to_cpu(mld_setup->primary_id),
+		 le16_to_cpu(mld_setup->seconed_id), sta->valid_links);
 	for_each_set_bit(link_id, &links, IEEE80211_MLD_MAX_NUM_LINKS) {
 		struct mt7996_vif_link *link;
 
