@@ -685,7 +685,6 @@ static void mt7996_phy_set_rxfilter(struct mt7996_phy *phy)
 static bool mt7996_monitor_active(struct mt7996_dev *dev)
 {
 	struct mt7996_phy *phy;
-
 	mt7996_for_each_phy(dev, phy)
 		if (!(phy->rxfilter & MT_WF_RFCR_DROP_OTHER_UC))
 			return true;
@@ -1011,7 +1010,6 @@ static void mt7996_configure_filter(struct ieee80211_hw *hw,
 	mutex_lock(&dev->mt76.mutex);
 
 	MT76_FILTER(OTHER_BSS, MT_WF_RFCR_DROP_OTHER_TIM |
-			       MT_WF_RFCR_DROP_A3_MAC |
 			       MT_WF_RFCR_DROP_A3_BSSID);
 
 	MT76_FILTER(FCSFAIL, MT_WF_RFCR_DROP_FCSFAIL);
