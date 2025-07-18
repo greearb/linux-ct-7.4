@@ -588,16 +588,19 @@ static int
 mt7996_rxfilter_show(struct seq_file *file, void *data)
 {
 	struct mt7996_phy *phy = file->private;
+	struct mt7996_dev *dev = phy->dev;
+	u32 cr;
 
 	mutex_lock(&phy->dev->mt76.mutex);
 
-	seq_printf(file, "CR: 0x%08x\n", phy->rxfilter);
+	cr = mt76_rr(dev, MT_WF_RFCR(phy->mt76->band_idx));
 
 #define MT7996_RFCR_PRINT(flag) do {			\
-		if (phy->rxfilter & MT_WF_RFCR_##flag)	\
+		if (cr & MT_WF_RFCR_##flag)		\
 			seq_printf(file, #flag "\n");	\
 	} while (0)
 
+	seq_printf(file, "CR: 0x%08x (configured: 0x%08x)\n", cr, phy->rxfilter);
 	MT7996_RFCR_PRINT(DROP_STBC_MULTI);
 	MT7996_RFCR_PRINT(DROP_FCSFAIL);
 	MT7996_RFCR_PRINT(DROP_PROBEREQ);
