@@ -879,7 +879,7 @@ void mt76_reset_device(struct mt76_dev *dev)
 		list_del_init(dev->sta_poll_list.next);
 	spin_unlock_bh(&dev->sta_poll_lock);
 
-	dev->vif_mask = 0;
+	bitmap_zero(dev->vif_mask, MT76_MAX_VIFS);
 	memset(dev->wcid_mask, 0, sizeof(dev->wcid_mask));
 
 	mt76_reset_phy(&dev->phy);
