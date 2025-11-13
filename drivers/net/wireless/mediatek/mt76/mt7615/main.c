@@ -225,7 +225,7 @@ static int mt7615_add_interface(struct ieee80211_hw *hw,
 
 	INIT_LIST_HEAD(&mvif->sta.wcid.poll_list);
 	mvif->sta.wcid.idx = idx;
-	mt76_wcid_init(&mvif->sta.wcid, mvif->mt76.band_idx);
+	mt76_wcid_init(&dev->mt76, &mvif->sta.wcid, mvif->mt76.band_idx, vif->addr);
 	mt76_wcid_rx_group_pn_set(&mvif->sta.wcid, vif,
 				  &mvif->mt76.rx_group_pn);
 
