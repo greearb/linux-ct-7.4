@@ -102,6 +102,12 @@ mt76_scan_send_probe(struct mt76_phy *phy, struct cfg80211_ssid *ssid)
 	struct ieee80211_hdr *hdr;
 	u8 link_id;
 
+	if (WARN_ON_ONCE(!mvif))
+		return;
+
+	if (WARN_ON_ONCE(!mvif->wcid))
+		return;
+
 	skb = ieee80211_probereq_get(phy->hw, vif->addr, ssid->ssid,
 				     ssid->ssid_len,
 				     ies->len[band] + ies->common_ie_len);
