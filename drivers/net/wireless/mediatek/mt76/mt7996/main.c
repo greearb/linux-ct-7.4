@@ -529,8 +529,8 @@ int mt7996_vif_link_add(struct mt76_phy *mphy, struct ieee80211_vif *vif,
 	bool moved = false;
 
 	mt76_dbg(&dev->mt76, MT76_DBG_BSS,
-		 "%s:  vif_link_add called, link_id: %d.\n",
-		 __func__, it.link_id);
+		 "%s:  vif_link_add called, link_id: %d vif-addr: %pM.\n",
+		 __func__, it.link_id, vif->addr);
 
 	if ((mvif->mt76.valid_links & BIT(link_conf->link_id)) &&
 	    !mlink->offchannel) {
@@ -597,7 +597,7 @@ int mt7996_vif_link_add(struct mt76_phy *mphy, struct ieee80211_vif *vif,
 	msta_link->wcid.link_id = link_conf->link_id;
 	msta_link->wcid.link_valid = ieee80211_vif_is_mld(vif);
 	msta_link->wcid.tx_info |= MT_WCID_TX_INFO_SET;
-	mt76_wcid_init(&msta_link->wcid, band_idx);
+	mt76_wcid_init(&dev->mt76, &msta_link->wcid, band_idx, vif->addr);
 	mt76_wcid_rx_group_pn_set(&msta_link->wcid, vif, &mlink->rx_group_pn);
 
 	if (vif->type != NL80211_IFTYPE_AP &&
@@ -636,6 +636,10 @@ int mt7996_vif_link_add(struct mt76_phy *mphy, struct ieee80211_vif *vif,
 			mt76_vif_link_beacon_mon_start(mlink,
 						       link_conf->beacon_int);
 	}
+
+	mt76_dbg(&dev->mt76, MT76_DBG_BSS,
+		 "%s:  vif_link_add end, link_id: %d wcid-idx: %d wcid: %px band-idx: %d\n",
+		 __func__, link_conf->link_id, idx, &msta_link->wcid, band_idx);
 
 	return 0;
 
@@ -1522,6 +1526,8 @@ mt7996_mac_sta_init_link(struct mt7996_dev *dev,
 	struct mt7996_sta *msta = (struct mt7996_sta *)sta->drv_priv;
 	struct mt7996_phy *phy = mt7996_vif_link_phy(link);
 	struct mt7996_sta_link *msta_link;
+	struct mt7996_vif *mvif = msta->vif;
+	struct ieee80211_vif *vif = container_of((void *)mvif, struct ieee80211_vif, drv_priv);
 	int idx;
 
 	if (!phy)
@@ -1569,7 +1575,7 @@ mt7996_mac_sta_init_link(struct mt7996_dev *dev,
 	memset(msta_link->airtime_ac, 0, sizeof(msta_link->airtime_ac));
 
 	rcu_assign_pointer(dev->mt76.wcid[idx], &msta_link->wcid);
-	mt76_wcid_init(&msta_link->wcid, phy->mt76->band_idx);
+	mt76_wcid_init(&dev->mt76, &msta_link->wcid, phy->mt76->band_idx, vif->addr);
 
 	return 0;
 }
