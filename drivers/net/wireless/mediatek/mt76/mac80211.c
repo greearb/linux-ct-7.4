@@ -727,6 +727,8 @@ mt76_alloc_device(struct device *pdev, unsigned int size,
 
 	INIT_LIST_HEAD(&dev->txwi_cache);
 	INIT_LIST_HEAD(&dev->rxwi_cache);
+	INIT_LIST_HEAD(&dev->token_queue);
+	dev->token_queue_tail = &dev->token_queue;
 	dev->token_size = dev->drv->token_size;
 	spin_lock_init(&dev->scan_lock);
 
