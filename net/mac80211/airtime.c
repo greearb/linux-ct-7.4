@@ -778,7 +778,7 @@ u32 ieee80211_rate_expected_tx_airtime(struct ieee80211_hw *hw,
 				       bool ampdu, int len)
 {
 	struct ieee80211_rx_status stat;
-	u32 duration, overhead;
+	u32 duration, overhead = 0;
 	u8 agg_shift;
 
 	if (ieee80211_fill_rx_status(&stat, hw, tx_rate, ri, band, len))
