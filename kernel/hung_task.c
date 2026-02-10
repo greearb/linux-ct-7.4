@@ -260,6 +260,7 @@ static void hung_task_info(struct task_struct *t, unsigned long timeout,
 	 * accordingly with full details if the budget is not exhausted.
 	 */
 	if (hung_task_warnings_budget || hung_task_call_panic) {
+		console_verbose(); /* so console can see stack dumps */
 		if (hung_task_warnings_budget > 0)
 			hung_task_warnings_budget--;
 		pr_err("INFO: task %s:%d blocked%s for more than %ld seconds.\n",
