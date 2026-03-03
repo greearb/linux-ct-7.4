@@ -228,11 +228,17 @@ iwl_mld_reorder(struct iwl_mld *mld, struct napi_struct *napi,
 			 baid, reorder))
 		return IWL_MLD_PASS_SKB;
 
-	/* no sta yet */
-	if (IWL_FW_CHECK(mld, !link_sta,
-			 "Got valid BAID without a valid station assigned - %d\n",
-			 baid))
+	/* no sta yet.  This happens fairly often, don't WARN_ON about it. */
+	if (!link_sta) {
+		static bool done_once = 0;
+
+		if (!done_once) {
+			IWL_FW_CHECK(mld, !link_sta, "Got valid BAID without a valid station assigned - %d, will not log again.\n",
+				     baid);
+			done_once = true;
+		}
 		return IWL_MLD_PASS_SKB;
+	}
 
 	mld_sta = iwl_mld_sta_from_mac80211(link_sta->sta);
 
