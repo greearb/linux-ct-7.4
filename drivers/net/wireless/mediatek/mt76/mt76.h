@@ -267,6 +267,8 @@ struct mt76_queue {
 	dma_addr_t desc_dma;
 	struct sk_buff *rx_head;
 	struct page_pool *page_pool;
+
+	unsigned long stopped_at; /* in jiffies */
 };
 
 /* cmd flag of a command that changes no firmware state; the core strips it
@@ -1936,6 +1938,7 @@ void mt76_sta_ps_transition(struct mt76_dev *dev, struct mt76_wcid *wcid,
 			    bool ps);
 void mt76_wcid_tx_limit_set(struct mt76_dev *dev, struct mt76_wcid *wcid,
 			    u16 limit);
+bool mt76_txq_stopped(struct mt76_queue *q);
 bool mt76_has_tx_pending(struct mt76_phy *phy);
 int mt76_update_channel(struct mt76_phy *phy);
 void mt76_update_survey(struct mt76_phy *phy);
