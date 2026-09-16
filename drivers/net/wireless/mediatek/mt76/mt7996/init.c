@@ -1330,6 +1330,16 @@ int mt7996_global_wcid_init(struct mt7996_dev *dev)
 	return 0;
 }
 
+static void mt7996_cleanup_irqs(struct mt7996_dev *dev)
+{
+	struct mt76_dev *mdev = &dev->mt76;
+	struct pci_dev *pdev = to_pci_dev(mdev->dev);
+
+	devm_free_irq(mdev->dev, pdev->irq, dev);
+	if (!mtk_wed_device_active(&dev->mt76.mmio.wed))
+		pci_free_irq_vectors(pdev);
+}
+
 static void mt7996_stop_hardware(struct mt7996_dev *dev)
 {
 	cancel_work_sync(&dev->dump_work);
@@ -1341,8 +1351,9 @@ static void mt7996_stop_hardware(struct mt7996_dev *dev)
 	if (mt7996_has_hwrro(dev) &&
 	    !mtk_wed_device_active(&dev->mt76.mmio.wed))
 		mt7996_rro_msdu_page_map_free(dev);
-	tasklet_disable(&dev->mt76.irq_tasklet);
+	tasklet_kill(&dev->mt76.irq_tasklet);
 	mt7996_wed_rro_free(dev);
+	mt7996_cleanup_irqs(dev);
 }
 
 static int mt7996_init_hardware(struct mt7996_dev *dev)
