@@ -1604,12 +1604,13 @@ static void iwl_mld_decode_uhr_usig(struct iwl_mld_rx_phy_data *phy_data,
 	iwl_mld_check_bad_usig_crc(rx_status, usig);
 }
 
-static void iwl_mld_decode_uhr_tb(struct iwl_mld_rx_phy_data *phy_data,
+/* Return true if status bw was set. */
+static bool iwl_mld_decode_uhr_tb(struct iwl_mld_rx_phy_data *phy_data,
 				  struct ieee80211_rx_status *rx_status,
 				  struct ieee80211_radiotap_uhr *uhr)
 {
 	if (!(phy_data->ntfy->flags & IWL_SNIF_FLAG_VALID_TB_RX))
-		return;
+		return false;
 
 	uhr->known |= cpu_to_le32(IEEE80211_RADIOTAP_UHR_KNOWN_DRU_RRU_ALLOC_TB_FMT |
 				  IEEE80211_RADIOTAP_UHR_KNOWN_LDPC_EXTRA_SYMBOL_SEGMENT |
@@ -1645,10 +1646,10 @@ static void iwl_mld_decode_uhr_tb(struct iwl_mld_rx_phy_data *phy_data,
 				     OFDM_UCODE_TRIG_BASE_RX_RU_P80,
 				     IEEE80211_RADIOTAP_UHR_DATA1_PRI80_CHAN_POS);
 
-	iwl_mld_eht_uhr_set_ru_alloc(rx_status,
-				     le32_get_bits(phy_data->ntfy->sigs.uhr_tb.tb_rx1,
-						   OFDM_UCODE_TRIG_BASE_RX_RU),
-				     true);
+	return iwl_mld_eht_uhr_set_ru_alloc(rx_status,
+					    le32_get_bits(phy_data->ntfy->sigs.uhr_tb.tb_rx1,
+							  OFDM_UCODE_TRIG_BASE_RX_RU),
+					     true);
 }
 
 static void iwl_mld_uhr_decode_user_ru(struct iwl_mld_rx_phy_data *phy_data,
@@ -1759,13 +1760,14 @@ static void iwl_mld_uhr_decode_user_ru(struct iwl_mld_rx_phy_data *phy_data,
 	}
 }
 
-static void iwl_mld_decode_uhr_non_tb(struct iwl_mld_rx_phy_data *phy_data,
+/* Return true if status bw was set. */
+static bool iwl_mld_decode_uhr_non_tb(struct iwl_mld_rx_phy_data *phy_data,
 				      struct ieee80211_rx_status *rx_status,
 				      struct ieee80211_radiotap_uhr *uhr)
 {
 	__le32 usig_a1 = phy_data->ntfy->sigs.uhr.usig_a1;
 	__le32 usig_a2 = phy_data->ntfy->sigs.uhr.usig_a2_uhr;
-	bool ofdma;
+	bool ofdma, ret = false;
 
 	uhr->known |= cpu_to_le32(IEEE80211_RADIOTAP_UHR_KNOWN_SPATIAL_REUSE |
 				  IEEE80211_RADIOTAP_UHR_KNOWN_NUMBER_OF_UHR_LTF_SYMBOLS |
@@ -1826,14 +1828,14 @@ static void iwl_mld_decode_uhr_non_tb(struct iwl_mld_rx_phy_data *phy_data,
 
 	iwl_mld_uhr_decode_user_ru(phy_data, uhr);
 
-	iwl_mld_eht_uhr_set_ru_alloc(rx_status,
-				     le32_get_bits(phy_data->ntfy->sigs.uhr.b2,
-						   OFDM_RX_FRAME_UHR_STA_RU),
-				     true);
+	ret = iwl_mld_eht_uhr_set_ru_alloc(rx_status,
+					   le32_get_bits(phy_data->ntfy->sigs.uhr.b2,
+						         OFDM_RX_FRAME_UHR_STA_RU),
+					   true);
 
 	if (!le32_get_bits(phy_data->ntfy->sigs.uhr.b2,
 			   OFDM_RX_FRAME_UHR_USER_FIELD_CRC_OK))
-		return;
+		return ret;
 
 	uhr->user[0].known |= cpu_to_le32(IEEE80211_RADIOTAP_UHR_USER_KNOWN_STA_ID);
 	uhr->user[0].info |= LE32_DEC_ENC(phy_data->ntfy->sigs.uhr.user_id,
@@ -1843,7 +1845,7 @@ static void iwl_mld_decode_uhr_non_tb(struct iwl_mld_rx_phy_data *phy_data,
 	/* don't report UEQM for downlink non-OFDMA MU-MIMO allocations */
 	if (!(usig_a1 & cpu_to_le32(OFDM_RX_FRAME_ENHANCED_WIFI_UL_FLAG)) &&
 	    le32_get_bits(usig_a2, OFDM_RX_FRAME_UHR_PPDU_TYPE) == 2)
-		return;
+		return ret;
 
 	uhr->user[0].known |=
 		cpu_to_le32(IEEE80211_RADIOTAP_UHR_USER_KNOWN_UEQM);
@@ -1860,9 +1862,12 @@ static void iwl_mld_decode_uhr_non_tb(struct iwl_mld_rx_phy_data *phy_data,
 				     OFDM_RX_FRAME_UHR_UEQM_PATTERN,
 				     IEEE80211_RADIOTAP_UHR_USER_INFO_UEQM_PATTERN);
 	}
+
+	return ret;
 }
 
-static void
+/* Return true if status bw was set. */
+static bool
 iwl_mld_decode_uhr_elr_phy_data(struct iwl_mld_rx_phy_data *phy_data,
 				struct sk_buff *skb,
 				struct ieee80211_rx_status *rx_status)
@@ -1910,9 +1915,12 @@ iwl_mld_decode_uhr_elr_phy_data(struct iwl_mld_rx_phy_data *phy_data,
 
 	elr->mark |= LE32_DEC_ENC(elr2, OFDM_RX_VECTOR_UHR_ELR_MARK_BSS_COLOR,
 				  IEEE80211_RADIOTAP_UHR_ELR_MARK_BSS_COLOR);
+
+	return false;
 }
 
-static void iwl_mld_decode_uhr_phy_data(struct iwl_mld_rx_phy_data *phy_data,
+/* Return true if status bw was set. */
+static bool iwl_mld_decode_uhr_phy_data(struct iwl_mld_rx_phy_data *phy_data,
 					struct sk_buff *skb)
 {
 	struct ieee80211_rx_status *rx_status = IEEE80211_SKB_RXCB(skb);
@@ -1922,10 +1930,8 @@ static void iwl_mld_decode_uhr_phy_data(struct iwl_mld_rx_phy_data *phy_data,
 	bool has_user_info;
 	size_t uhr_len;
 
-	if (he_type == RATE_MCS_HE_TYPE_UHR_ELR) {
-		iwl_mld_decode_uhr_elr_phy_data(phy_data, skb, rx_status);
-		return;
-	}
+	if (he_type == RATE_MCS_HE_TYPE_UHR_ELR)
+		return iwl_mld_decode_uhr_elr_phy_data(phy_data, skb, rx_status);
 
 	/* space for one user_info if valid or data was captured */
 	has_user_info =
@@ -2014,12 +2020,13 @@ static void iwl_mld_decode_uhr_phy_data(struct iwl_mld_rx_phy_data *phy_data,
 	}
 
 	if (he_type == RATE_MCS_HE_TYPE_TRIG)
-		iwl_mld_decode_uhr_tb(phy_data, rx_status, uhr);
+		return iwl_mld_decode_uhr_tb(phy_data, rx_status, uhr);
 	else
-		iwl_mld_decode_uhr_non_tb(phy_data, rx_status, uhr);
+		return iwl_mld_decode_uhr_non_tb(phy_data, rx_status, uhr);
 }
 
-static void iwl_mld_rx_uhr(struct iwl_mld *mld, struct sk_buff *skb,
+/* Return true if status bw was set. */
+static bool iwl_mld_rx_uhr(struct iwl_mld *mld, struct sk_buff *skb,
 			   struct iwl_mld_rx_phy_data *phy_data)
 {
 	struct ieee80211_rx_status *rx_status = IEEE80211_SKB_RXCB(skb);
@@ -2031,10 +2038,10 @@ static void iwl_mld_rx_uhr(struct iwl_mld *mld, struct sk_buff *skb,
 		rx_status->uhr.gi = gi;
 
 	if (likely(!phy_data->ntfy))
-		return;
+		return false;
 
 	iwl_mld_decode_uhr_usig(phy_data, skb);
-	iwl_mld_decode_uhr_phy_data(phy_data, skb);
+	return iwl_mld_decode_uhr_phy_data(phy_data, skb);
 }
 
 #ifdef CONFIG_IWLWIFI_DEBUGFS
@@ -2260,7 +2267,7 @@ static void iwl_mld_rx_fill_status(struct iwl_mld *mld, int link_id,
 		break;
 	case RATE_MCS_MOD_TYPE_UHR:
 		iwl_mld_decode_lsig(skb, phy_data);
-		iwl_mld_rx_uhr(mld, skb, phy_data);
+		bw_set = iwl_mld_rx_uhr(mld, skb, phy_data);
 		break;
 	}
 
