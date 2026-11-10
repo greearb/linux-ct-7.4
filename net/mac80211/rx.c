@@ -4373,6 +4373,8 @@ static void ieee80211_rx_handlers(struct ieee80211_rx_data *rx,
 		}
 
 		if (WARN_ON_ONCE(!rx->link)) {
+			pr_warn("%s: no link... link_id: %d\n",
+				__func__, rx->link_id);
 			res = RX_DROP_U_NO_LINK;
 			goto rxh_next;
 		}
