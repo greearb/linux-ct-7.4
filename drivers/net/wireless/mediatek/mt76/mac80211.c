@@ -838,6 +838,7 @@ static void mt76_reset_phy(struct mt76_phy *phy)
 	INIT_LIST_HEAD(&phy->tx_list);
 	phy->num_sta = 0;
 	phy->chanctx = NULL;
+	phy->dfs_state = MT_DFS_STATE_UNKNOWN;
 	mt76_roc_complete(phy);
 }
 
