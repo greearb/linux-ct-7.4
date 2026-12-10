@@ -982,6 +982,12 @@ struct ath12k_base {
 		u32 wmi_conf_rx_decap_mode;
 	} wow;
 
+	struct {
+#define ATH12K_FWCFG_MAC (1<<0)
+		u8 mac[ETH_ALEN];
+		u16 flags;
+	} fwcfg;
+
 	struct ath12k_ce ce;
 	struct timer_list rx_replenish_retry;
 	struct ath12k_hal hal;

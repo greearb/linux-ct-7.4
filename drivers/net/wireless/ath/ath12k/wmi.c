@@ -7091,17 +7091,34 @@ static int ath12k_wmi_rdy_parse(struct ath12k_base *ab, u16 tag, u16 len,
 				fixed_param.ready_event_min.mac_addr.addr);
 		ab->pktlog_defs_checksum = le32_to_cpu(fixed_param.pktlog_defs_checksum);
 		ab->wmi_ready = true;
+		if (ab->fwcfg.flags & ATH12K_FWCFG_MAC) {
+			ath12k_dbg(ab, ATH12K_DBG_WMI, "wmi-rdy-parse, tag-ready-event mac %pM, override to %pM by fwcfg\n",
+				   ab->mac_addr, ab->fwcfg.mac);
+			ether_addr_copy(ab->mac_addr, ab->fwcfg.mac);
+		} else {
+			ath12k_dbg(ab, ATH12K_DBG_WMI, "wmi-rdy-parse, tag-ready-event mac %pM\n",
+				   ab->mac_addr);
+		}
 		break;
 	case WMI_TAG_ARRAY_FIXED_STRUCT:
 		addr_list = (struct ath12k_wmi_mac_addr_params *)ptr;
 		num_mac_addr = rdy_parse->num_extra_mac_addr;
 
-		if (!(ab->num_radios > 1 && num_mac_addr >= ab->num_radios))
+		ath12k_dbg(ab, ATH12K_DBG_WMI, "wmi-rdy-parse, fixed-struct num-mac-addr: %d  num_radios: %d\n",
+			   num_mac_addr, ab->num_radios);
+
+		if (!(ab->num_radios > 1 && num_mac_addr >= ab->num_radios)) {
+			if (num_mac_addr > 0)
+				ath12k_dbg(ab, ATH12K_DBG_WMI, "wmi-rdy-parse, fixed-struct, first mac %pM\n",
+					   addr_list[0].addr);
 			break;
+		}
 
 		for (i = 0; i < ab->num_radios; i++) {
 			pdev = &ab->pdevs[i];
 			ether_addr_copy(pdev->mac_addr, addr_list[i].addr);
+			ath12k_dbg(ab, ATH12K_DBG_WMI, "wmi-rdy-parse, pdev[%d] mac %pM\n",
+				   i, pdev->mac_addr);
 		}
 		ab->pdevs_macaddr_valid = true;
 		break;
