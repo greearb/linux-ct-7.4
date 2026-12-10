@@ -11,6 +11,7 @@
 #include <linux/firmware.h>
 #include <linux/of.h>
 #include <linux/of_graph.h>
+#include <linux/hex.h>
 #include "ahb.h"
 #include "core.h"
 #include "dp_tx.h"
@@ -327,8 +328,12 @@ const struct firmware *ath12k_core_firmware_request(struct ath12k_base *ab,
 	ath12k_core_create_firmware_path(ab, file, path, sizeof(path));
 
 	ret = firmware_request_nowarn(&fw, path, ab->dev);
-	if (ret)
+	if (ret) {
+		ath12k_dbg(ab, ATH12K_DBG_BOOT,
+			   "Could not find firmware file %s.\n",
+			   path);
 		return ERR_PTR(ret);
+	}
 
 	ath12k_dbg(ab, ATH12K_DBG_BOOT, "boot firmware request %s size %zu\n",
 		   path, fw->size);
@@ -554,6 +559,269 @@ int ath12k_core_fetch_board_data_api_1(struct ath12k_base *ab,
 	return 0;
 }
 
+static int ath12k_fetch_fwcfg_file(struct ath12k_base *ab)
+{
+	struct ath12k_board_data bd;
+	char filename[100];
+	const char* buf;
+	size_t i = 0;
+	char val[100];
+	size_t key_idx;
+	size_t val_idx;
+	char c;
+	/*
+	size_t sz;
+	long t;
+	*/
+
+	ab->fwcfg.flags = 0;
+
+	/* fwcfg-<bus>-<id>.txt */
+	/* If this changes, change ath12k_read_fwinfo as well. */
+	scnprintf(filename, sizeof(filename), "fwcfg-%s-%s.txt",
+		  ath12k_bus_str(ab->hif.bus), dev_name(ab->dev));
+
+	bd.fw = ath12k_core_firmware_request(ab, filename);
+	if (IS_ERR(bd.fw)) {
+		/* FW config file is optional, don't be scary. */
+		ath12k_dbg(ab, ATH12K_DBG_BOOT,
+			   "Could not find firmware config file %s, continuing with defaults.\n",
+			   filename);
+		return PTR_ERR(bd.fw);
+	}
+
+	ath12k_dbg(ab, ATH12K_DBG_BOOT, "found firmware config file %s\n",
+		   filename);
+
+	/* Now, attempt to parse results.
+	 * Format is key=value
+	 */
+	buf = (const char*)(bd.fw->data);
+	while (i < bd.fw->size) {
+start_again:
+		/* First, eat space, or entire line if we have # as first char */
+		c = buf[i];
+		while (isspace(c)) {
+			i++;
+			if (i >= bd.fw->size)
+				goto done;
+			c = buf[i];
+		}
+		/* Eat comment ? */
+		if (c == '#') {
+			i++;
+			while (i < bd.fw->size) {
+				c = buf[i];
+				i++;
+				if (c == '\n')
+					goto start_again;
+			}
+			/* Found no newline, must be done. */
+			goto done;
+		}
+
+		/* If here, we have start of token, store it in 'filename' to save space */
+		key_idx = 0;
+		while (i < bd.fw->size) {
+			c = buf[i];
+			if (c == '=') {
+				i++;
+				c = buf[i];
+				/* Eat any space after the '=' sign. */
+				while (i < bd.fw->size) {
+					if (!isspace(c)) {
+						break;
+					}
+					i++;
+					c = buf[i];
+				}
+				break;
+			}
+			if (isspace(c)) {
+				i++;
+				continue;
+			}
+			filename[key_idx] = c;
+			key_idx++;
+			if (key_idx >= sizeof(filename)) {
+				/* Too long, bail out. */
+				goto done;
+			}
+			i++;
+		}
+		filename[key_idx] = 0; /* null terminate */
+
+		/* We have found the key, now find the value */
+		val_idx = 0;
+		while (i < bd.fw->size) {
+			c = buf[i];
+			if (isspace(c))
+				break;
+			val[val_idx] = c;
+			val_idx++;
+			if (val_idx >= sizeof(val)) {
+				/* Too long, bail out. */
+				goto done;
+			}
+			i++;
+		}
+		val[val_idx] = 0; /* null terminate value */
+
+		/* We have key and value now. */
+		ath12k_warn(ab, "fwcfg key: %s  val: %s\n",
+			    filename, val);
+
+		/* Assign key and values as appropriate */
+		if (strcasecmp(filename, "macaddr") == 0) {
+			mac_pton(val, ab->fwcfg.mac);
+			ab->fwcfg.flags |= ATH12K_FWCFG_MAC;
+		}
+#if 0
+		else if (strcasecmp(filename, "bname") == 0) {
+			sz = sizeof(bd.fwcfg.bname);
+			strscpy(bd.fwcfg.bname, val, sz);
+			bd.fwcfg.bname[sz - 1] = 0; /* ensure null term */
+		}
+		else if (strcasecmp(filename, "bname_ext") == 0) {
+			sz = sizeof(bd.fwcfg.bname_ext);
+			strscpy(bd.fwcfg.bname_ext, val, sz);
+			bd.fwcfg.bname_ext[sz - 1] = 0; /* ensure null term */
+		}
+		else if (strcasecmp(filename, "fwname") == 0) {
+			sz = sizeof(bd.fwcfg.fwname);
+			strscpy(bd.fwcfg.fwname, val, sz);
+			bd.fwcfg.fwname[sz - 1] = 0; /* ensure null term */
+		}
+		else if (strcasecmp(filename, "fwver") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.fwver = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_FWVER;
+			}
+		}
+		else if (strcasecmp(filename, "dma_burst") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.dma_burst = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_DMA_BURST;
+			}
+		}
+		else if (strcasecmp(filename, "vdevs") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.vdevs = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_VDEVS;
+			}
+		}
+		else if (strcasecmp(filename, "stations") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.stations = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_STATIONS;
+			}
+		}
+		else if (strcasecmp(filename, "peers") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.peers = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_PEERS;
+			}
+		}
+		else if (strcasecmp(filename, "nohwcrypt") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.nohwcrypt = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_NOHWCRYPT;
+			}
+		}
+		else if (strcasecmp(filename, "allow_all_mcs") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.allow_all_mcs = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_ALLOW_ALL_MCS;
+			}
+		}
+		else if (strcasecmp(filename, "ct_sta_mode") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.ct_sta_mode = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_CT_STA;
+			}
+		}
+		else if (strcasecmp(filename, "nobeamform_mu") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.nobeamform_mu = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_NOBEAMFORM_MU;
+			}
+		}
+		else if (strcasecmp(filename, "nobeamform_su") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.nobeamform_su = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_NOBEAMFORM_SU;
+			}
+		}
+		else if (strcasecmp(filename, "rate_ctrl_objs") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.rate_ctrl_objs = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_RATE_CTRL_OBJS;
+			}
+		}
+		else if (strcasecmp(filename, "tx_desc") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.tx_desc = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_TX_DESC;
+			}
+		}
+		else if (strcasecmp(filename, "max_nss") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.max_nss = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_MAX_NSS;
+			}
+		}
+		else if (strcasecmp(filename, "tids") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.num_tids = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_NUM_TIDS;
+			}
+		}
+		else if (strcasecmp(filename, "active_peers") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.active_peers = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_ACTIVE_PEERS;
+			}
+		}
+		else if (strcasecmp(filename, "skid_limit") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.skid_limit = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_SKID_LIMIT;
+			}
+		}
+		else if (strcasecmp(filename, "regdom") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.regdom = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_REGDOM;
+			}
+		}
+		else if (strcasecmp(filename, "bmiss_vdevs") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.bmiss_vdevs = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_BMISS_VDEVS;
+			}
+		}
+		else if (strcasecmp(filename, "max_amsdus") == 0) {
+			if (kstrtol(val, 0, &t) == 0) {
+				bd.fwcfg.max_amsdus = t;
+				bd.fwcfg.flags |= ATH12K_FWCFG_MAX_AMSDUS;
+				if (bd.fwcfg.max_amsdus > 31) {
+					ath12k_warn(ar, "Invalid fwcfg max_amsdus value: %d.  Must not be greater than 31.\n",
+						    bd.fwcfg.max_amsdus);
+					bd.fwcfg.max_amsdus = 31;
+				}
+			}
+		}
+#endif
+		else {
+			ath12k_warn(ab, "Unknown fwcfg key name -:%s:-, val: %s\n",
+				    filename, val);
+		}
+	}
+done:
+	ath12k_core_free_bdf(ab, &bd);
+	return 0;
+}
+
 #define BOARD_NAME_SIZE 200
 int ath12k_core_fetch_bdf(struct ath12k_base *ab, struct ath12k_board_data *bd)
 {
@@ -561,6 +829,9 @@ int ath12k_core_fetch_bdf(struct ath12k_base *ab, struct ath12k_board_data *bd)
 	char *filename, filepath[100];
 	int bd_api;
 	int ret;
+
+	/* First, see if we have a special config file for this firmware. */
+	ath12k_fetch_fwcfg_file(ab);
 
 	filename = ATH12K_BOARD_API2_FILE;
 
