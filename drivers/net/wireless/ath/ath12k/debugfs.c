@@ -797,6 +797,78 @@ static int ath12k_release_tpc_stats(struct inode *inode,
 	return 0;
 }
 
+static ssize_t ath12k_read_fwinfo(struct file *file,
+				  char __user *user_buf,
+				  size_t count, loff_t *ppos)
+{
+	struct ath12k *ar = file->private_data;
+	struct ath12k_base *ab = ar->ab;
+	char *buf;
+	unsigned int len = 0, buf_len = 1000;
+	ssize_t ret_cnt;
+	char path[100];
+
+	buf = kzalloc(buf_len, GFP_KERNEL);
+	if (!buf)
+		return -ENOMEM;
+
+	guard(wiphy)(ath12k_ar_to_hw(ar)->wiphy);
+
+	ath12k_core_create_firmware_path(ab, "", path, sizeof(path));
+
+	len = snprintf(buf, buf_len,
+		       "directory:   %s\nfwcfg:       fwcfg-%s-%s.txt\nbus:         %s\nfeatures:    ",
+		       path, ath12k_bus_str(ab->hif.bus), dev_name(ab->dev),
+		       dev_name(ab->dev));
+	ath12k_core_get_fw_features_str(ab, buf + len, buf_len - len);
+
+	/* Just to be safe */
+	buf[buf_len - 1] = 0;
+	len = strlen(buf);
+
+	len += snprintf(buf + len, buf_len - len,
+			"\nversion:     0x%x\ntimestamp:   %s\nfw_build_id: %s\nhw_rev:      ",
+			ab->qmi.target.fw_version, ab->qmi.target.fw_build_timestamp,
+			ab->qmi.target.fw_build_id);
+	switch (ab->hw_rev) {
+	case ATH12K_HW_QCN9274_HW10:
+		len += snprintf(buf + len, buf_len - len, "9274-10\n");
+		break;
+	case ATH12K_HW_WCN7850_HW20:
+		len += snprintf(buf + len, buf_len - len, "7850-20\n");
+		break;
+	case ATH12K_HW_QCN9274_HW20:
+		len += snprintf(buf + len, buf_len - len, "9274-20\n");
+		break;
+	case ATH12K_HW_IPQ5332_HW10:
+		len += snprintf(buf + len, buf_len - len, "5332-10\n");
+		break;
+	case ATH12K_HW_QCC2072_HW10:
+		len += snprintf(buf + len, buf_len - len, "2072-10\n");
+		break;
+	case ATH12K_HW_IPQ5424_HW10:
+		len += snprintf(buf + len, buf_len - len, "5424-10\n");
+		break;
+	}
+
+	len += snprintf(buf + len, buf_len - len,
+			"chip_id:     0x%x\nchip_family: 0x%x\nboard_id:    0x%x\nsoc_id:      0x%x\n",
+			ab->qmi.target.chip_id, ab->qmi.target.chip_family,
+			ab->qmi.target.board_id, ab->qmi.target.soc_id);
+
+	ret_cnt = simple_read_from_buffer(user_buf, count, ppos, buf, len);
+
+	kfree(buf);
+	return ret_cnt;
+}
+
+static const struct file_operations fops_firmware_info = {
+	.open = simple_open,
+	.read = ath12k_read_fwinfo,
+	.owner = THIS_MODULE,
+	.llseek = default_llseek,
+};
+
 static const struct file_operations fops_tpc_stats = {
 	.open = ath12k_open_tpc_stats,
 	.release = ath12k_release_tpc_stats,
@@ -1627,6 +1699,8 @@ void ath12k_debugfs_register(struct ath12k *ar)
 				    &fops_simulate_radar);
 	}
 
+	debugfs_create_file("firmware_info", 0400, ar->debug.debugfs_pdev, ar,
+			    &fops_firmware_info);
 	debugfs_create_file("tpc_stats", 0400, ar->debug.debugfs_pdev, ar,
 			    &fops_tpc_stats);
 	debugfs_create_file("tpc_stats_type", 0200, ar->debug.debugfs_pdev,

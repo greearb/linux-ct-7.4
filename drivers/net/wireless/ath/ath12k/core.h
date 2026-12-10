@@ -1433,6 +1433,10 @@ static inline s32 ath12k_pdev_get_noise_floor(struct ath12k *ar)
 	return ar->rssi_info.noise_floor;
 }
 
+void ath12k_core_get_fw_features_str(struct ath12k_base *ab,
+				     char *buf,
+				     size_t buf_len);
+
 /* The @ab->dp NULL check or assertion is intentionally omitted because
  * @ab->dp is guaranteed to be non-NULL after a successful probe and
  * remains valid until teardown. Invoking this before allocation or
