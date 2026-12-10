@@ -2514,6 +2514,49 @@ void ath12k_core_hw_group_set_mlo_capable(struct ath12k_hw_group *ag)
 	}
 }
 
+static const char *const ath12k_core_fw_feature_str[] = {
+	[ATH12K_FW_FEATURE_MULTI_QRTR_ID] = "Multi-QRTR-ID",
+	[ATH12K_FW_FEATURE_MLO] = "MLO",
+};
+
+static unsigned int ath12k_core_get_fw_feature_str(char *buf,
+						   size_t buf_len,
+						   enum ath12k_fw_features feat)
+{
+	/* make sure that ath12k_core_fw_feature_str[] gets updated */
+	BUILD_BUG_ON(ARRAY_SIZE(ath12k_core_fw_feature_str) !=
+		     ATH12K_FW_FEATURE_COUNT);
+
+	if (feat >= ARRAY_SIZE(ath12k_core_fw_feature_str) ||
+	    WARN_ON(!ath12k_core_fw_feature_str[feat])) {
+		return scnprintf(buf, buf_len, "bit%d", feat);
+	}
+
+	return scnprintf(buf, buf_len, "%s", ath12k_core_fw_feature_str[feat]);
+}
+
+void ath12k_core_get_fw_features_str(struct ath12k_base *ab,
+				     char *buf,
+				     size_t buf_len)
+{
+	size_t len = 0;
+	int i;
+
+	if (!ab->fw.fw_features_valid)
+		return;
+
+	for (i = 0; i < ATH12K_FW_FEATURE_COUNT; i++) {
+		if (test_bit(i, ab->fw.fw_features)) {
+			if (len > 0)
+				len += scnprintf(buf + len, buf_len - len, ",");
+
+			len += ath12k_core_get_fw_feature_str(buf + len,
+							      buf_len - len,
+							      i);
+		}
+	}
+}
+
 int ath12k_core_init(struct ath12k_base *ab)
 {
 	struct ath12k_hw_group *ag;
